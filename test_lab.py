@@ -111,3 +111,63 @@ def test_backup_recovery(lab):
     backup = sqlite3.connect(store.ROOT / "2026-07-02.backup")
     backup.row_factory = sqlite3.Row
     assert store.latest(backup) == store.latest(store.connect())
+
+
+@pytest.mark.parametrize("csv_text", [
+    "", "time,close\n", "time,price\n2025-01-01T00:00Z,10\n",
+    "time,close,close\n2025-01-01T00:00Z,10,11\n",
+    "time,close\n2025-01-01T00:00Z\n",
+    "time,close\n2025-01-01T00:00Z,10,extra\n",
+    *[f"time,close\n2025-01-01T00:00Z,{price}\n"
+      for price in ["nan", "inf", "0", "-1", "1000000001", "oops"]],
+    "time,close\n2025-01-01T00:00,10\n",
+    "time,close\n2025-01-01T00:00Z,10\n2025-01-01T01:00+01:00,11\n",
+])
+def test_malformed_replay_preserves_database(lab, tmp_path, csv_text):
+    with store.connect() as db:
+        before = list(db.iterdump())
+    path = tmp_path / "invalid.csv"
+    path.write_text(csv_text, encoding="utf-8")
+    with pytest.raises(ValueError):
+        replay.replay(path, "malformed input test")
+    with store.connect() as db:
+        assert list(db.iterdump()) == before
+
+
+@pytest.mark.parametrize("invalid_tail", [False, True])
+def test_replay_validates_after_risk_stop(lab, tmp_path, invalid_tail):
+    prices = [10 + i * 0.1 for i in range(13)] + [1, 2]
+    text = "time,close\n" + "".join(
+        f"2025-01-{i + 1:02d}T00:00Z,{price}\n"
+        for i, price in enumerate(prices)
+    )
+    path = tmp_path / "halt.csv"
+    path.write_text(text + ("invalid,price\n" if invalid_tail else ""))
+    with store.connect() as db:
+        before = list(db.iterdump())
+    if invalid_tail:
+        with pytest.raises(ValueError):
+            replay.replay(path, "risk halt test")
+        with store.connect() as db:
+            assert list(db.iterdump()) == before
+    else:
+        replay.replay(path, "risk halt test")
+        with store.connect() as db:
+            run, state = store.latest(db)
+            assert state["locked"] and state["status"] == "Stopped"
+            assert state["tick"] == 14 and state["units"] == 0
+            assert len(store.rows(db, run, "Bar")) == 14
+            assert store.rows(db, run, "Report")[0]["riskLock"]
+
+
+def test_replay_utf8_bom_and_provenance(lab, tmp_path):
+    import hashlib
+
+    path = tmp_path / "bom.csv"
+    path.write_text("time,close\n2025-01-01T00:00Z,10\n", encoding="utf-8-sig")
+    replay.replay(path, "synthetic fixture")
+    with store.connect() as db:
+        run, state = store.latest(db)
+        assert state["status"] == "Complete" and state["tick"] == 1
+        source = store.rows(db, run, "Created")[0]["source"]
+        assert hashlib.sha256(path.read_bytes()).hexdigest() in source

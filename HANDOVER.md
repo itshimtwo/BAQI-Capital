@@ -111,6 +111,11 @@ Days 1–30 would permit documented development review. Before days 31–40, the
 
 ## Outstanding tasks
 
+### Continuation on 2026-12-24
+
+Historical replay now validates the entire CSV even after a risk halt, preserves `Stopped` status, rejects malformed headers/row widths, and supports UTF-8 BOM files. Invalid imports roll back without changing prior runs or events. See `reviews/2026-12-24.md` for evidence. The suite now has 59 passing tests. This session used native Windows Python 3.12.10; Python 3.14 verification remains outstanding. No official experiment or external deployment was started. The earlier synchronized commit and test count above describe the previous session.
+
+
 - Obtain owner approval for the numerical evaluation gates in `PROTOCOL.md`.
 - Add an explicit experiment scheduler and a separate sealed holdout evaluator.
 - Validate licensed genuine historical datasets and their provenance.

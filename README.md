@@ -35,6 +35,8 @@ For a remote Linux host keep port 8000 bound to loopback. Use SSH key access and
 - app.py serves all seven dashboard sections. Metrics refer to the container host. A full event scan per refresh suits short sandbox runs only. Before extended operation add pagination, incremental reporting, retention capacity checks and external uptime monitoring.
 
 ## Historical replay
+Replay validates every CSV row, including rows after a risk halt; malformed input rolls back the import. Headers must be unique and include `time,close`, and row widths must match the header. UTF-8 files with a byte-order mark are supported. A risk-halted run retains `Stopped` status and receives no further observations, while a fully consumed run is `Complete`.
+
 In the activated virtual environment, pause the worker and run `python replay.py prices.csv "provider, instrument, GBP, interval, retrieval date"` for a local database. CSV must contain time,close with strictly increasing timezone-aware ISO timestamps and positive GBP closes. Verify licensing, authenticity and adjustments separately. No genuine history bundled. File hash and supplied provenance are stored. Replay imports one file transactionally and stops on risk lock. For large files use a separate offline database.
 
 ## Overwatch
