@@ -2,7 +2,17 @@
 Private simulation laboratory. Build sequence: deterministic replay and risk checks, online strategy selection, authenticated console, durable worker and review, deployment rehearsal, then independent evaluation infrastructure. See PROTOCOL.md for proposed gates.
 
 ## Run privately
-Install Docker with Compose. On Windows with Docker Desktop running, open PowerShell in the extracted project and run `./start.ps1` if local policy permits. On Linux or macOS use the commands below. Keep the generated password private. Generate once.
+Install Git for Windows and Docker Desktop for Windows with Linux containers enabled. Clone this repository into Documents from PowerShell:
+```powershell
+Set-Location "$HOME\Documents"
+git clone https://github.com/itshimtwo/BAQI-Capital.git
+Set-Location .\BAQI-Capital
+```
+With Docker Desktop running, execute `Set-ExecutionPolicy -Scope Process Bypass` if PowerShell blocks scripts, then run `.\start.ps1`. The script creates a local `.env` file if needed, builds the image and starts both services. Keep `.env` private. It is ignored by Git and must never be uploaded.
+
+The recommended Windows path uses Docker, so Python, SQLite and browser dependencies are contained in the image. A native Python workflow is also available with Python 3.14: `python -m pip install -r requirements.txt`, then `python -m pytest -q`; run `python app.py` only for development after setting a random `BAQI_KEY` environment variable. On Windows, Docker is the supported application runtime.
+
+On Linux or macOS use the commands below. Keep the generated password private. Generate once.
 ```sh
 umask 077
 test -f .env || echo "BAQI_KEY=$(openssl rand -hex 32)" > .env
