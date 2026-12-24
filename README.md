@@ -1,16 +1,21 @@
 # BAQI Capital
 Private simulation laboratory. Build sequence: deterministic replay and risk checks, online strategy selection, authenticated console, durable worker and review, deployment rehearsal, then independent evaluation infrastructure. See PROTOCOL.md for proposed gates.
 
-## Run privately
-Install Git for Windows and Docker Desktop for Windows with Linux containers enabled. Clone this repository into Documents from PowerShell:
+## Run locally on Windows
+Install Git for Windows and Python 3.14 for Windows. Docker, WSL and Linux are not required for local development. Clone this repository into Documents from PowerShell:
 ```powershell
 Set-Location "$HOME\Documents"
 git clone https://github.com/itshimtwo/BAQI-Capital.git
 Set-Location .\BAQI-Capital
 ```
-With Docker Desktop running, execute `Set-ExecutionPolicy -Scope Process Bypass` if PowerShell blocks scripts, then run `.\start.ps1`. The script creates a local `.env` file if needed, builds the image and starts both services. Keep `.env` private. It is ignored by Git and must never be uploaded.
+From the repository folder, execute `Set-ExecutionPolicy -Scope Process Bypass` if PowerShell blocks scripts, then run `.\start.ps1`. The script creates `.venv`, installs the Python dependencies, creates a local `.env` file if needed, starts the SQLite worker and Flask dashboard, and opens the dashboard. Keep `.env` private. It is ignored by Git and must never be uploaded.
 
-The recommended Windows path uses Docker, so Python, SQLite and browser dependencies are contained in the image. A native Python workflow is also available with Python 3.14: `python -m pip install -r requirements.txt`, then `python -m pytest -q`; run `python app.py` only for development after setting a random `BAQI_KEY` environment variable. On Windows, Docker is the supported application runtime.
+To stop the native processes, run `.\stop.ps1`. Data remains in `data\`. To run tests, use `.\.venv\Scripts\python.exe -m pytest -q`.
+
+SQLite is included with Python, so no database server is needed. The dashboard binds to `127.0.0.1` only. The worker and dashboard are separate native Python processes and restart automatically only when you run `start.ps1` again.
+
+## Optional Docker deployment
+Docker Compose remains in the repository for a future cloud deployment. It is not part of the Windows development setup and is not required to run or test BAQI Capital locally. On a machine that already has Docker Desktop, use `docker compose up -d --build` and `docker compose down` as an optional deployment rehearsal.
 
 On Linux or macOS use the commands below. Keep the generated password private. Generate once.
 ```sh
@@ -30,7 +35,7 @@ For a remote Linux host keep port 8000 bound to loopback. Use SSH key access and
 - app.py serves all seven dashboard sections. Metrics refer to the container host. A full event scan per refresh suits short sandbox runs only. Before extended operation add pagination, incremental reporting, retention capacity checks and external uptime monitoring.
 
 ## Historical replay
-In a local Python 3.14 environment install requirements.txt and pause any worker sharing the database. Run `python replay.py prices.csv "provider, instrument, GBP, interval, retrieval date"` for a local database. For Compose copy the file with `docker compose cp prices.csv worker:/tmp/prices.csv` then `docker compose exec worker python replay.py /tmp/prices.csv "source details"`. CSV must contain time,close with strictly increasing timezone-aware ISO timestamps and positive GBP closes. Verify licensing, authenticity and adjustments separately. No genuine history bundled. File hash and supplied provenance are stored. Replay imports one file transactionally and stops on risk lock. For large files use a separate offline database.
+In the activated virtual environment, pause the worker and run `python replay.py prices.csv "provider, instrument, GBP, interval, retrieval date"` for a local database. CSV must contain time,close with strictly increasing timezone-aware ISO timestamps and positive GBP closes. Verify licensing, authenticity and adjustments separately. No genuine history bundled. File hash and supplied provenance are stored. Replay imports one file transactionally and stops on risk lock. For large files use a separate offline database.
 
 ## Overwatch
 At 18:00 Europe/London the worker writes a cumulative snapshot for the latest run, catching up later the same evening. For manual Codex review use the dashboard Overwatch tab or run
