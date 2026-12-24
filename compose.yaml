@@ -1,0 +1,22 @@
+x-common: &common
+  build: .
+  restart: unless-stopped
+  volumes: [lab:/lab/data]
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+services:
+  dashboard:
+    <<: *common
+    environment:
+      BAQI_KEY: ${BAQI_KEY:?Set BAQI_KEY in .env}
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import socket;socket.create_connection(('127.0.0.1',8000),3)"]
+  worker:
+    <<: *common
+    command: python store.py
+    healthcheck:
+      test: ["CMD","python","-c","import store,time;assert time.time()-store.connect().execute('select beat from health').fetchone()[0]<20"]
+volumes:
+  lab:
